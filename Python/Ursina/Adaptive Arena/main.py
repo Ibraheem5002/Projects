@@ -22,8 +22,8 @@ camera.orthographic = True
 camera.fov = 6
 
 gm = GM()
-gm.show_menu()
+# gm.show_menu()
 # gm.show_game()
-# gm.show_end()
+gm.show_end()
 
 app.run()

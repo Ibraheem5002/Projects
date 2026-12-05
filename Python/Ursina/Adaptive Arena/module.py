@@ -107,5 +107,8 @@ class MarkovChains:
 
         return self.out_op
     
-    def fit(self,lst = []):
-        self.in_history = lst
+    def fit(self, lst=None):
+        if lst is None:
+            self.in_history = []
+        else:
+            self.in_history = lst

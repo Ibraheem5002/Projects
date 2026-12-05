@@ -3,6 +3,7 @@ from ursina import *
 class Enemy(Entity):
     def __init__(self):
         super().__init__()
+        self.anim_id = 0
         self.enabled = False
         self.scale = (1.2, 1.3)
         self.position = (1, -0.75, 0)
@@ -21,36 +22,63 @@ class Enemy(Entity):
 
         self.load_skeleton()
 
-    def animate_attack(self, idx=0):
+    def _begin_or_validate_anim(self, anim_id):
+        if anim_id is None:
+            self.anim_id += 1
+            anim_id = self.anim_id
+        if not self.enabled or anim_id != self.anim_id:
+            return None
+        return anim_id
+
+    def on_disable(self):
+        self.anim_id += 1
+
+    def animate_attack(self, idx=0, anim_id=None):
+        anim_id = self._begin_or_validate_anim(anim_id)
+        if anim_id is None:
+            return
+
         if idx >= len(self.attack):
             self.status = "idle"
             return
 
         self.texture = self.attack[idx]
-        invoke(Func(self.animate_attack, idx+1), delay=0.25)
+        invoke(Func(self.animate_attack, idx+1, anim_id), delay=0.25)
 
-    def animate_dead(self, idx=0):
+    def animate_dead(self, idx=0, anim_id=None):
+        anim_id = self._begin_or_validate_anim(anim_id)
+        if anim_id is None:
+            return
+
         if idx >= len(self.dead):
             return  # Stay dead
         
         self.texture = self.dead[idx]
-        invoke(Func(self.animate_dead, idx+1), delay=0.25)
+        invoke(Func(self.animate_dead, idx+1, anim_id), delay=0.25)
     
-    def animate_special(self, idx=0):
+    def animate_special(self, idx=0, anim_id=None):
+        anim_id = self._begin_or_validate_anim(anim_id)
+        if anim_id is None:
+            return
+
         if idx >= len(self.special):
             self.status = "idle"
             return
         
         self.texture = self.special[idx]
-        invoke(Func(self.animate_special, idx+1), delay=0.25)
+        invoke(Func(self.animate_special, idx+1, anim_id), delay=0.25)
     
-    def animate_defend(self, continue_=True):
+    def animate_defend(self, continue_=True, anim_id=None):
+        anim_id = self._begin_or_validate_anim(anim_id)
+        if anim_id is None:
+            return
+
         if continue_ == False:
             self.status = "idle"
             return
         
         self.texture = self.defend
-        invoke(Func(self.animate_defend, not continue_), delay=0.25)
+        invoke(Func(self.animate_defend, not continue_, anim_id), delay=0.25)
 
     def animate(self):
         if self.status == "idle":
@@ -60,6 +88,7 @@ class Enemy(Entity):
         self.animate()
         
     def reset_state(self):
+        self.anim_id += 1
         self.health = 10
         self.charge = 0
         self.status = "idle"

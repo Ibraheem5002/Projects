@@ -1,6 +1,5 @@
 from ursina import *
 import ui
-import time
 import random
 from module import MarkovChains
 from player import Player
@@ -86,23 +85,27 @@ class Game(Entity):
         self.gm = gm
         self.module = MarkovChains()
 
-        self.curr_lvl = 4
+        self.curr_lvl = 1  # FIXED: was 4
         self.in_op = None
         self.out_op = None
 
         self.show_special = False
         self.btn_is_pressed = False
         self.round_active = True
+        self.turn_id = 0
 
         self.pobj = Player()
         self.eobj = Enemy()
 
     # round n state check
     def reset_state(self):
-        self.curr_lvl = 5
+        self.curr_lvl = 1  # FIXED: was 5
         self.round_active = True
+        self.btn_is_pressed = False
+        self.turn_id += 1
         self.pobj.reset_state()
         self.eobj.reset_state()
+        self.reset_btn()
         self.bg.texture = r"assets\dungeons\graveyard.png"
         self.eobj.load_skeleton()
         
@@ -112,9 +115,12 @@ class Game(Entity):
 
     def next_round(self):
         self.round_active = True
+        self.btn_is_pressed = False
+        self.turn_id += 1
         self.curr_lvl += 1
         self.pobj.reset_state()
         self.eobj.reset_state()
+        self.reset_btn()
         
         if self.msc:
             self.msc.fade_out(duration=0.5)
@@ -146,10 +152,11 @@ class Game(Entity):
 
         if self.eobj.health <= 0:
             self.round_active = False
-            invoke(self.p_won, delay=2)
-
-        if self.pobj.health <= 0:
+            self.disable_buttons()
+            invoke(self.p_won, delay=0.5)  # FIXED: was delay=2, now a shorter 0.5s beat instead of instant
+        elif self.pobj.health <= 0:  # FIXED: was a separate `if`, now `elif`
             self.round_active = False
+            self.disable_buttons()
             self.e_won()
 
     # end graphics
@@ -175,10 +182,12 @@ class Game(Entity):
         self.e_slain.enabled = False
         self.msc.fade_out(duration=1)
 
-        if self.curr_lvl <= 4:
+        if self.curr_lvl < 5:
             self.pobj.status = "run"
-            self.pobj.animate_run1()
-            invoke(self.next_round, delay=1.5)
+            # FIXED: next_round now fires only when the run animation actually
+            # finishes (via callback), instead of a fixed delay racing against it.
+            # That race is what caused the knight to get stuck at the right edge.
+            self.pobj.animate_run1(on_complete=self.next_round)
         else:
             self.gm.show_end()
             self.pobj.enabled = False
@@ -187,6 +196,10 @@ class Game(Entity):
             self.enabled = False
 
     def return_to_menu(self):
+        self.turn_id += 1
+        self.round_active = False
+        self.btn_is_pressed = False
+        self.disable_buttons()
         self.msc.fade_out(duration=1)
         invoke(self.msc.stop, delay=1)
         self.u_died.enabled = False
@@ -199,19 +212,24 @@ class Game(Entity):
 
     # special check
     def spcl_ready(self):
-        if self.pobj.charge >= 5:
+        if self.enabled and self.round_active and not self.btn_is_pressed and self.pobj.charge >= 5:
             self.spcl_bt.enabled = True
         else:
             self.spcl_bt.enabled = False
 
     def get_out_move(self):
+        if self.module is None:  # FIXED: added guard back
+            print("\nMODEL ERROR")
+            self.out_op = random.choice(['A', 'D', 'C'])
+            return
+
+        predicted_move = self.module.predict(self.in_op, self.curr_lvl)
         X = random.randint(0, 100)
 
-        if X <= 60 and self.eobj.charge >= 5:
+        if X <= 30 and self.eobj.charge >= 5:  # lowered from 60 -> 30, less oppressive
             self.out_op = "S"
         else:
-            # self.out_op = self.module.predict(self.in_op, self.curr_lvl)
-            self.out_op = "C" # test
+            self.out_op = predicted_move
             print(f"\nEnemy chose: {self.out_op}")
 
     # p n e actions
@@ -226,6 +244,8 @@ class Game(Entity):
         self.eobj.animate_attack()
 
     def both_do_attack(self):
+        self.pobj.health -= 1  # FIXED: was missing entirely
+        self.eobj.health -= 1  # FIXED: was missing entirely
         self.pobj.status = "attack"
         self.eobj.status = "attack"
         self.pobj.animate_attack()
@@ -260,69 +280,53 @@ class Game(Entity):
         self.eobj.animate_special()
 
     # handle buttons
-    def atck_pressed(self):
-        if not self.round_active:
-            return
-            
-        self.btn_is_pressed = True
-        self.in_op = "A"
-
+    def disable_buttons(self):
+        self.atck_bt.enabled = False
         self.dfnd_bt.enabled = False
         self.chge_bt.enabled = False
         self.spcl_bt.enabled = False
 
+    def start_turn(self, action):
+        if not self.enabled or not self.round_active or self.btn_is_pressed:
+            return False
+        if action == "S" and self.pobj.charge < 5:
+            return False
+
+        self.btn_is_pressed = True
+        self.turn_id += 1
+        self.in_op = action
+        self.disable_buttons()
+
         self.handle_turn()
         return True
+
+    def atck_pressed(self):
+        return self.start_turn("A")
 
     def dfnd_pressed(self):
-        if not self.round_active:
-            return
-            
-        self.btn_is_pressed = True
-        self.in_op = "D"
-
-        self.atck_bt.enabled = False
-        self.chge_bt.enabled = False
-        self.spcl_bt.enabled = False
-
-        self.handle_turn()
-        return True
+        return self.start_turn("D")
 
     def chge_pressed(self):
-        if not self.round_active:
-            return
-            
-        self.btn_is_pressed = True
-        self.in_op = "C"
-
-        self.atck_bt.enabled = False
-        self.dfnd_bt.enabled = False
-        self.spcl_bt.enabled = False
-
-        self.handle_turn()
-        return True
+        return self.start_turn("C")
 
     def spcl_pressed(self):
-        if not self.round_active:
+        return self.start_turn("S")
+
+    def reset_btn(self, turn_id=None):
+        if turn_id is not None and turn_id != self.turn_id:
             return
-            
-        self.btn_is_pressed = True
-        self.in_op = "S"
+        if not self.enabled or not self.round_active:
+            self.btn_is_pressed = False
+            self.disable_buttons()
+            return
 
-        self.atck_bt.enabled = False
-        self.dfnd_bt.enabled = False
-        self.chge_bt.enabled = False
-
-        self.handle_turn()
-        return True
-
-    def reset_btn(self):
+        self.btn_is_pressed = False
         self.atck_bt.enabled = True
         self.dfnd_bt.enabled = True
         self.chge_bt.enabled = True
         self.spcl_ready()
 
-    # turn return
+    # turn resolution
     def do_moves(self):
         if self.in_op == "A":
             if self.out_op == "C":
@@ -370,7 +374,7 @@ class Game(Entity):
             else:
                 self.do_moves()
 
-        invoke(self.reset_btn, delay=0.5)
+        invoke(Func(self.reset_btn, self.turn_id), delay=0.5)
 
     # game loop
     def update(self):

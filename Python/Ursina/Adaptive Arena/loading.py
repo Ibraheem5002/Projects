@@ -1,5 +1,4 @@
 from ursina import *
-import time
 
 class Loading(Entity):
     def __init__(self, gm):
@@ -24,8 +23,6 @@ class Loading(Entity):
         self.idx = 0
         self.gm = gm
         self.enabled = False
-        self.animation_timer = 0
-        self.is_complete = False
 
         self.run = [
             r"assets\knight\run\sprite_0.png",
@@ -41,17 +38,15 @@ class Loading(Entity):
         self.kn.x = -3.5
         self.animate_run()
     
-    def animate_run(self,idx=0):
-        if self.kn.X > 5:
+    def animate_run(self, idx=0):
+        if self.kn.x > 5:  # FIXED: was self.kn.X (capital X bug)
             self.finish_loading()
             return
         
         self.kn.x += 0.2
         self.kn.texture = self.run[idx]
         idx = (idx + 1) % len(self.run)
-        invoke(Func(self.animate_run,idx),delay=0.075)
-    
-    # def update(self):
+        invoke(Func(self.animate_run, idx), delay=0.075)
     
     def finish_loading(self):
         self.gm.show_game()

@@ -186,7 +186,7 @@ def hide():
         cCharge[i].enabled = False
 
 def update_pHealth(H):
-    if H > 10: H = 10
+    H = max(0, min(10, H))
 
     Q = int(H/2)
     R = H % 2
@@ -204,7 +204,7 @@ def update_pHealth(H):
         pHealth[i].texture = r"assets\ui\hrt2.png"
 
 def update_cHealth(H):
-    if H > 10: H = 10
+    H = max(0, min(10, H))
 
     Q = int(H/2)
     R = H % 2
@@ -222,7 +222,7 @@ def update_cHealth(H):
         cHealth[i].texture = r"assets\ui\hrt2.png"
 
 def update_pCharge(C):
-    if C > 5: C = 5
+    C = max(0, min(5, C))
 
     for i in range(C):
         pCharge[i].texture = r"assets\ui\lgt0.png"
@@ -231,7 +231,7 @@ def update_pCharge(C):
         pCharge[i].texture = r"assets\ui\lgt1.png"
 
 def update_cCharge(C):
-    if C > 5: C = 5
+    C = max(0, min(5, C))
     
     for i in range(C):
         cCharge[i].texture = r"assets\ui\lgt0.png"

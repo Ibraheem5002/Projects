@@ -1,7 +1,7 @@
 from ursina import *
 
 class Inst(Entity):
-    def __init__(self,gm):
+    def __init__(self, gm):
         super().__init__()
 
         self.bg = Entity(
@@ -16,8 +16,8 @@ class Inst(Entity):
             parent=self,
             model="quad",
             texture=r"assets\ui\floor.png",
-            scale=(8,1.5),
-            position=(0,-2.25,2)
+            scale=(8, 1.5),
+            position=(0, -2.25, 2)
         )
 
         self.bck_butt = Entity(
@@ -31,13 +31,17 @@ class Inst(Entity):
 
         self.gm = gm
         self.enabled = False
+        self.bt_clicked = False  # ADDED: click debounce flag
 
     def update(self):
         if self.bck_butt.hovered:
             self.bck_butt.texture = r"assets\ui\bck_bt_2.png"
 
-            if mouse.left:
+            if mouse.left and not self.bt_clicked:  # FIXED: added debounce
+                self.bt_clicked = True
                 self.gm.show_menu()
-                
         else:
             self.bck_butt.texture = r"assets\ui\bck_bt_1.png"
+        
+        if not mouse.left:  # ADDED: reset flag on release
+            self.bt_clicked = False

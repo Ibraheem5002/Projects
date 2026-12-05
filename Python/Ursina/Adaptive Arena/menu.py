@@ -45,6 +45,7 @@ class Mnu(Entity):
         self.bt_clicked = False
     
     def on_enable(self):
+        self.bt_clicked = bool(mouse.left)
         if not self.msc.playing:
             self.msc.play()
     
